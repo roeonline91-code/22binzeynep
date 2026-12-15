@@ -1,0 +1,425 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeynep ❤️</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;overflow:hidden;background:#07030a;
+ color:#ffe4f1;font-family:Georgia,serif;
+}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+header{
+ position:fixed;top:25px;width:100%;
+ text-align:center;pointer-events:none;
+ text-shadow:0 0 20px #ff65ad;
+}
+h1{letter-spacing:8px;font-weight:normal}
+.sub{font:10px Arial;letter-spacing:4px}
+footer{
+ position:fixed;bottom:25px;width:100%;
+ text-align:center;pointer-events:none;
+ font-style:italic;line-height:1.6;
+ text-shadow:0 0 15px #ff4c9f;
+}
+.controls{
+ position:fixed;bottom:100px;width:100%;
+ display:flex;justify-content:center;gap:8px;
+}
+button{
+ background:#1b0b18;color:white;
+ border:1px solid #bd5689;
+ border-radius:25px;padding:11px 14px;
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>ZEYNEP</h1>
+<div class="sub">22.000 KEZ · BİR TEK SEN</div>
+</header>
+
+<footer>
+“Seni seviyorum” demenin 22.000 yolu olsa,<br>
+hepsini sana söylerdim. ♥
+</footer>
+
+<div class="controls">
+<button id="bloom">Gülü kapat</button>
+<button id="spin">Döndür: açık</button>
+<button id="reset">Baştan</button>
+</div>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+ }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+const renderer=new THREE.WebGLRenderer({
+ antialias:true,
+ powerPreference:"high-performance"
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.setClearColor(0x07030a);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x07030a,9,19);
+
+const camera=new THREE.PerspectiveCamera(
+ 38,innerWidth/innerHeight,.1,60
+);
+camera.position.set(0,2.45,9.8);
+
+const rose=new THREE.Group();
+scene.add(rose);
+
+scene.add(new THREE.HemisphereLight(0xffd9eb,0x211020,2));
+
+const light=new THREE.DirectionalLight(0xffb5d5,3.2);
+light.position.set(-4,7,6);
+scene.add(light);
+
+const pinkLight=new THREE.PointLight(0xff3d99,34,12);
+pinkLight.position.set(3,3,2);
+scene.add(pinkLight);
+
+const words=[
+ "Seni seviyorum",
+ "I love you",
+ "Je t’aime",
+ "Te amo",
+ "Ich liebe dich",
+ "Ti amo",
+ "愛してる",
+ "사랑해",
+ "أحبك",
+ "我爱你",
+ "Mahal kita",
+ "Te iubesc",
+ "Volim te",
+ "Aşkım",
+ "Zeynep"
+];
+
+// Yaprakların üzerine yazı dokusu
+function createTexture(){
+ const c=document.createElement("canvas");
+ c.width=1024;c.height=1024;
+ const x=c.getContext("2d");
+
+ const gradient=x.createLinearGradient(0,0,1024,1024);
+ gradient.addColorStop(0,"#f58bb9");
+ gradient.addColorStop(.5,"#d94383");
+ gradient.addColorStop(1,"#8f174f");
+
+ x.fillStyle=gradient;
+ x.fillRect(0,0,1024,1024);
+
+ x.font="bold 19px Georgia";
+ x.fillStyle="rgba(255,239,247,.9)";
+
+ for(let row=0;row<38;row++){
+  for(let col=0;col<5;col++){
+   x.save();
+   x.translate(col*220+(row%2)*32,row*27);
+   x.rotate(-.10);
+   x.fillText("Seni seviyorum Zeynep ♥",0,0);
+   x.restore();
+  }
+ }
+
+ const texture=new THREE.CanvasTexture(c);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.wrapS=THREE.RepeatWrapping;
+ texture.wrapT=THREE.RepeatWrapping;
+ texture.anisotropy=4;
+ return texture;
+}
+
+const texture=createTexture();
+
+// 3D yaprak geometrisi
+function createPetal(width,length,curve){
+ const positions=[];
+ const uvs=[];
+ const indices=[];
+ const U=20,V=12;
+
+ for(let i=0;i<=U;i++){
+  const u=i/U;
+
+  for(let j=0;j<=V;j++){
+   const v=j/V*2-1;
+   const w=Math.pow(Math.sin(Math.PI*u),.72)*width;
+
+   positions.push(
+    v*w,
+    u*length,
+    curve*Math.sin(Math.PI*u)+
+    .10*v*v*Math.sin(Math.PI*u)
+   );
+
+   uvs.push((v+1)/2,u);
+  }
+ }
+
+ for(let i=0;i<U;i++){
+  for(let j=0;j<V;j++){
+   const a=i*(V+1)+j;
+   const b=a+V+1;
+   indices.push(a,b,a+1,b,b+1,a+1);
+  }
+ }
+
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute("position",
+  new THREE.Float32BufferAttribute(positions,3));
+ geo.setAttribute("uv",
+  new THREE.Float32BufferAttribute(uvs,2));
+ geo.setIndex(indices);
+ geo.computeVertexNormals();
+
+ return geo;
+}
+
+// Gül yaprak katmanları
+const petals=[];
+
+const layers=[
+ {count:5,width:.40,length:.95,radius:.08,tilt:.25},
+ {count:7,width:.43,length:1.12,radius:.12,tilt:.48},
+ {count:9,width:.39,length:1.25,radius:.18,tilt:.72},
+ {count:11,width:.34,length:1.20,radius:.22,tilt:.95},
+ {count:13,width:.29,length:1.02,radius:.25,tilt:1.12}
+];
+
+for(let layer=0;layer<layers.length;layer++){
+
+ const L=layers[layer];
+
+ for(let i=0;i<L.count;i++){
+
+  const angle=i*Math.PI*2/L.count+layer*.43;
+
+  const pivot=new THREE.Group();
+
+  pivot.position.set(
+   Math.cos(angle)*L.radius,
+   2.42+layer*.015,
+   Math.sin(angle)*L.radius
+  );
+
+  pivot.rotation.y=-angle;
+  rose.add(pivot);
+
+  const geo=createPetal(
+   L.width,L.length,.16+layer*.025
+  );
+
+  const material=new THREE.MeshStandardMaterial({
+   map:texture,
+   color:new THREE.Color().setHSL(
+    .92-layer*.012,.58,.58+layer*.025
+   ),
+   roughness:.42,
+   metalness:.04,
+   side:THREE.DoubleSide
+  });
+
+  const mesh=new THREE.Mesh(geo,material);
+  mesh.rotation.x=-.12;
+  mesh.rotation.z=i%2?-.10:.10;
+
+  pivot.add(mesh);
+
+  petals.push({
+   pivot,
+   closed:.10+layer*.035,
+   open:L.tilt+(i%2)*.08
+  });
+ }
+}
+
+// Gülün merkezi
+const heart=new THREE.Group();
+heart.position.set(0,2.43,0);
+rose.add(heart);
+
+for(let i=0;i<9;i++){
+ const a=i*2.4;
+
+ const ball=new THREE.Mesh(
+  new THREE.SphereGeometry(.12,12,10),
+  new THREE.MeshStandardMaterial({color:0xc72c70})
+ );
+
+ ball.position.set(
+  Math.cos(a)*.13,
+  Math.sin(a)*.12,
+  Math.sin(a*.7)*.08
+ );
+
+ ball.scale.set(.8,1.5,.45);
+ heart.add(ball);
+}
+
+// Gövde
+const stem=new THREE.Mesh(
+ new THREE.CylinderGeometry(.055,.085,2.75,12),
+ new THREE.MeshStandardMaterial({color:0x267b4b})
+);
+
+stem.position.y=1.02;
+rose.add(stem);
+
+// Yeşil yapraklar
+function makeLeaf(side){
+ const group=new THREE.Group();
+ group.position.set(0,1.02,0);
+ group.rotation.z=side*.48;
+ rose.add(group);
+
+ const leaf=new THREE.Mesh(
+  createPetal(.30,.85,.10),
+  new THREE.MeshStandardMaterial({
+   color:0x27834f,
+   roughness:.65,
+   side:THREE.DoubleSide
+  })
+ );
+
+ leaf.rotation.x=side*.35;
+ group.add(leaf);
+}
+
+makeLeaf(1);
+makeLeaf(-1);
+
+// Arka plan yıldızları
+const positions=[];
+
+for(let i=0;i<180;i++){
+ positions.push(
+  (Math.random()-.5)*13,
+  Math.random()*8-1,
+  (Math.random()-.5)*7-2
+ );
+}
+
+const starGeometry=new THREE.BufferGeometry();
+starGeometry.setAttribute(
+ "position",
+ new THREE.Float32BufferAttribute(positions,3)
+);
+
+scene.add(new THREE.Points(
+ starGeometry,
+ new THREE.PointsMaterial({
+  color:0xffcce4,
+  size:.025,
+  transparent:true,
+  opacity:.7
+ })
+));
+
+// Animasyon
+let targetBloom=1;
+let bloom=1;
+let autoRotate=true;
+let dragging=false;
+let lastX=0;
+
+const clock=new THREE.Clock();
+
+function animate(){
+
+ requestAnimationFrame(animate);
+
+ const dt=Math.min(clock.getDelta(),.04);
+
+ if(autoRotate&&!dragging){
+  rose.rotation.y+=dt*.30;
+ }
+
+ bloom+=(targetBloom-bloom)*Math.min(1,dt*2.6);
+
+ for(const p of petals){
+  p.pivot.rotation.x=
+   p.closed+(p.open-p.closed)*bloom;
+ }
+
+ renderer.render(scene,camera);
+}
+
+animate();
+
+// Gülü aç ve kapat
+document.querySelector("#bloom").onclick=()=>{
+ targetBloom=targetBloom>.5?0:1;
+
+ document.querySelector("#bloom").textContent=
+ targetBloom?"Gülü kapat":"Gülü aç";
+};
+
+// Otomatik döndürme
+document.querySelector("#spin").onclick=e=>{
+ autoRotate=!autoRotate;
+
+ e.target.textContent=
+ "Döndür: "+(autoRotate?"açık":"kapalı");
+};
+
+// Baştan başlat
+document.querySelector("#reset").onclick=()=>{
+ rose.rotation.set(0,0,0);
+ targetBloom=1;
+ autoRotate=true;
+
+ document.querySelector("#bloom").textContent="Gülü kapat";
+ document.querySelector("#spin").textContent="Döndür: açık";
+};
+
+// Parmağınla döndür
+renderer.domElement.addEventListener("pointerdown",e=>{
+ dragging=true;
+ lastX=e.clientX;
+ renderer.domElement.setPointerCapture(e.pointerId);
+});
+
+renderer.domElement.addEventListener("pointermove",e=>{
+ if(!dragging)return;
+
+ rose.rotation.y+=(e.clientX-lastX)*.008;
+ lastX=e.clientX;
+});
+
+function stopDrag(){dragging=false}
+
+renderer.domElement.addEventListener("pointerup",stopDrag);
+renderer.domElement.addEventListener("pointercancel",stopDrag);
+
+// Ekran boyutu
+addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+ renderer.setSize(innerWidth,innerHeight);
+});
+
+</script>
+</body>
+</html>
